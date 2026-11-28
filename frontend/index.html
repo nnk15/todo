@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App - Quản Lý Công Việc</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 520px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      height: fit-content;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      text-align: center;
+      color: #1e293b;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      text-align: center;
+      font-size: 14px;
+      color: #64748b;
+    }
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: #2563eb;
+    }
+    .btn-add {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-add:hover { background: #1d4ed8; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: #475569;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .filters {
+      display: flex;
+      gap: 6px;
+    }
+    .filter-btn {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #334155;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .filter-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    .status {
+      display: none;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      background: #fef2f2;
+      color: #b91c1c;
+      font-size: 14px;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    li:last-child { border-bottom: none; }
+    .todo-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+    }
+    .todo-left input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .todo-title {
+      font-size: 15px;
+      word-break: break-word;
+    }
+    .todo-title.done {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+    .btn-delete {
+      border: none;
+      background: #fee2e2;
+      color: #dc2626;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-delete:hover { background: #fecaca; }
+    .empty {
+      text-align: center;
+      color: #94a3b8;
+      padding: 24px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Quản Lý Công Việc</h1>
+    <p class="subtitle">Todo App đơn giản (HTML/JS + Node.js + PostgreSQL)</p>
+
+    <div id="errorBox" class="status"></div>
+
+    <form class="form-row" onsubmit="addTodo(event)">
+      <input
+        type="text"
+        id="todoInput"
+        placeholder="Nhập việc cần làm..."
+        autocomplete="off"
+      />
+      <button type="submit" class="btn-add">Thêm</button>
+    </form>
+
+    <div class="toolbar">
+      <span id="counter">Đã xong: 0 / 0</span>
+      <div class="filters">
+        <button class="filter-btn active" onclick="setFilter('all', this)">Tất cả</button>
+        <button class="filter-btn" onclick="setFilter('active', this)">Chưa xong</button>
+        <button class="filter-btn" onclick="setFilter('done', this)">Đã xong</button>
+      </div>
+    </div>
+
+    <ul id="todoList"></ul>
+  </div>
+
+  <script>
+    // KHI TRIỂN KHAI LÊN MẠNG: Đổi dòng dưới thành link Backend của Render
+    // Ví dụ: const API_URL = 'https://todo-app-api.onrender.com';
+    const API_URL = 'http://localhost:3000';
+
+    let todos = [];
+    let currentFilter = 'all';
+
+    function showError(message) {
+      const box = document.getElementById('errorBox');
+      if (!message) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.textContent = message;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTodos();
+    }
+
+    function renderTodos() {
+      const list = document.getElementById('todoList');
+      const doneCount = todos.filter((t) => t.completed).length;
+      document.getElementById('counter').textContent = `Đã xong: ${doneCount} / ${todos.length}`;
+
+      const filtered = todos.filter((t) => {
+        if (currentFilter === 'active') return !t.completed;
+        if (currentFilter === 'done') return t.completed;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty">Chưa có công việc nào.</div>';
+        return;
+      }
+
+      list.innerHTML = filtered
+        .map(
+          (todo) => `
+          <li>
+            <label class="todo-left">
+              <input
+                type="checkbox"
+                ${todo.completed ? 'checked' : ''}
+                onchange="toggleTodo(${todo.id})"
+              />
+              <span class="todo-title ${todo.completed ? 'done' : ''}">
+                ${escapeHtml(todo.title)}
+              </span>
+            </label>
+            <button class="btn-delete" onclick="deleteTodo(${todo.id})">Xóa</button>
+          </li>
+        `
+        )
+        .join('');
+    }
+
+    async function loadTodos() {
+      try {
+        showError('');
+        const res = await fetch(`${API_URL}/api/todos`);
+        if (!res.ok) throw new Error('Không tải được danh sách công việc');
+        todos = await res.json();
+        renderTodos();
+      } catch (err) {
+        showError('Không kết nối được tới Backend. Hãy chắc chắn server đang chạy.');
+      }
+    }
+
+    async function addTodo(event) {
+      event.preventDefault();
+      const input = document.getElementById('todoInput');
+      const title = input.value.trim();
+      if (!title) return;
+
+      try {
+        showError('');
+        const res = await fetch(`${API_URL}/api/todos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi thêm công việc');
+        todos.unshift(data);
+        input.value = '';
+        renderTodos();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function toggleTodo(id) {
+      try {
+        showError('');
+        const res = await fetch(`${API_URL}/api/todos/${id}`, { method: 'PATCH' });
+        const updated = await res.json();
+        if (!res.ok) throw new Error(updated.error || 'Lỗi cập nhật');
+        todos = todos.map((t) => (t.id === id ? updated : t));
+        renderTodos();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function deleteTodo(id) {
+      try {
+        showError('');
+        const res = await fetch(`${API_URL}/api/todos/${id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Lỗi xóa công việc');
+        todos = todos.filter((t) => t.id !== id);
+        renderTodos();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    loadTodos();
+  </script>
+</body>
+</html>
